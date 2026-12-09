@@ -185,10 +185,21 @@ _kernel32.GlobalFree.restype = ctypes.wintypes.HGLOBAL
 
 # --- SendInput 헬퍼 ---
 
+# 스캔 코드 조회 전용 user32 — 공유 windll.user32에 argtypes를 더 걸지 않는다(「꼭 지킬 함정」).
+_scan_user32 = ctypes.WinDLL("user32")
+_scan_user32.MapVirtualKeyW.argtypes = [ctypes.wintypes.UINT, ctypes.wintypes.UINT]
+_scan_user32.MapVirtualKeyW.restype = ctypes.wintypes.UINT
+_MAPVK_VK_TO_VSC = 0
+
+
 def _make_key_input(vk, flags=0):
     inp = INPUT()
     inp.type = INPUT_KEYBOARD
     inp.union.ki.wVk = vk
+    # 스캔 코드도 채운다 — 0이면 브라우저 KeyboardEvent.code가 ""라, code로 키를 가리는
+    # 웹앱(xterm.js 웹 터미널 등)이 주입 Ctrl+V를 붙여넣기로 못 알아봤다(2026-12-10).
+    # KEYEVENTF_SCANCODE는 안 넣는다(wVk로 보내는 방식 그대로). VK_MASK(미할당)는 0으로 남는다.
+    inp.union.ki.wScan = _scan_user32.MapVirtualKeyW(vk, _MAPVK_VK_TO_VSC) & 0xFF
     inp.union.ki.dwFlags = flags
     return inp
 
